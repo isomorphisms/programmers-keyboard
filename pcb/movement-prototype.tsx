@@ -29,7 +29,8 @@ const HotSwapKey = ({
   label,
 }: (typeof keyDefinitions)[number]) => {
   const switchName = `K${id}`
-  const diodeName = `D${id}`
+  // D1 belongs to the RP2040 module’s LED. Keep the K1 matrix diode unique.
+  const diodeName = id === 1 ? "D13" : `D${id}`
   const pcbX = matrixCenterX + (col - 1.5) * pitch
   const pcbY = matrixCenterY + (1 - row) * pitch
 

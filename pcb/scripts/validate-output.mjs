@@ -62,12 +62,77 @@ function validateCircuit(root) {
     check(switches.length === 1, "components", "K" + index + " is missing or ambiguous")
     check(typeof switches[0].source_group_id === "string" && circuit.filter(item => item.type === "source_group" && item.source_group_id === switches[0].source_group_id).length === 1,
       "components", "K" + index + " has missing or ambiguous scope")
-    const diodes = components.filter(item => item.name === "D" + index && item.source_group_id === switches[0].source_group_id)
-    check(diodes.length === 1 && diodes[0].ftype === "simple_diode", "components", "matrix D" + index + " is missing or ambiguous in K" + index + " scope")
+    const diodeName = index === 1 ? "D13" : "D" + index
+    const diodes = components.filter(item => item.name === diodeName && item.source_group_id === switches[0].source_group_id)
+    check(diodes.length === 1 && diodes[0].ftype === "simple_diode", "components", "matrix " + diodeName + " is missing or ambiguous in K" + index + " scope")
   }
   for (const name of ["U1", "J_USB"]) check(components.filter(item => item.name === name).length === 1, "components", name + " is missing or ambiguous")
   for (const kind of ["source_trace", "pcb_trace"]) check(circuit.filter(item => item.type === kind).length >= 30, "circuit", "too few " + kind + " elements")
   return { circuit, warnings: circuit.filter(item => item.type.includes("warning")), components: components.length }
+}
+
+// The ungrouped tscircuit export has one BOM and placement record per PCB component.
+function assemblyTable(root, name, header) {
+  const input = fs.readFileSync(path.join(root, "fabrication/movement-prototype-gerbers", name), "utf8")
+  const csv = input.endsWith("\n") ? input : input + "\n"
+  const field = /(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r?\n)/y
+  const rows = []
+  let row = []
+  while (field.lastIndex < csv.length) {
+    const match = field.exec(csv)
+    check(match, "assembly", "malformed CSV in " + name)
+    row.push(match[1]?.replaceAll('""', '"') ?? match[2])
+    if (match[3] !== ",") {
+      rows.push(row)
+      row = []
+    }
+  }
+  check(JSON.stringify(rows.shift()) === JSON.stringify(header), "assembly", "unexpected header in " + name)
+  const entries = new Map()
+  for (const entry of rows) {
+    const tag = entry[0]
+    check(entry.length === header.length && tag.trim() !== "", "assembly", "invalid record in " + name)
+    check(!entries.has(tag), "assembly", "duplicate " + tag + " in " + name)
+    entries.set(tag, entry)
+  }
+  return entries
+}
+
+function validateAssembly(root, circuit) {
+  const bom = assemblyTable(root, "bom.csv", ["Designator", "Comment", "Value", "Footprint", "JLCPCB Part #"])
+  const placements = assemblyTable(root, "pick_and_place.csv", ["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+  const sources = new Map(circuit.filter(item => item.type === "source_component")
+    .map(item => [item.source_component_id, item]))
+  const expected = new Set()
+  for (const component of circuit.filter(item => item.type === "pcb_component")) {
+    const source = sources.get(component.source_component_id)
+    check(source && typeof source.name === "string" && source.name.trim() !== "",
+      "assembly", "unresolved source identity for " + component.pcb_component_id)
+    const tag = source.name
+    check(!expected.has(tag), "assembly", "duplicate source designator " + tag)
+    expected.add(tag)
+    check(component.do_not_place === false, "assembly", "unsupported placement disposition for " + tag)
+    check(bom.has(tag), "assembly", "missing BOM row for " + tag)
+    check(placements.has(tag), "assembly", "missing placement row for " + tag)
+    const [, x, y, side, rotation] = placements.get(tag)
+    check(Number.isFinite(component.center?.x) && Number.isFinite(component.center?.y)
+      && x === component.center.x.toFixed(3) && y === component.center.y.toFixed(3),
+      "assembly", "placement center differs for " + tag)
+    check((side === "top" || side === "bottom") && side === component.layer,
+      "assembly", "placement side differs for " + tag)
+    check(!(component.pin1_location && component.supplier_pin1_location_map?.jlcpcb),
+      "assembly", "supplier rotation convention needs review for " + tag)
+    check(Number.isFinite(component.rotation) && rotation === String(component.rotation),
+      "assembly", "placement rotation differs for " + tag)
+    const supplier = source.supplier_part_numbers
+    const candidate = (supplier?.lcsc ?? supplier?.jlcpcb)?.[0] ?? ""
+    check(bom.get(tag)[4] === candidate, "assembly", "supplier candidate differs for " + tag)
+  }
+  check(expected.size === sources.size, "assembly", "source component without an assembly record")
+  for (const tag of [...bom.keys(), ...placements.keys()]) {
+    check(expected.has(tag), "assembly", "unknown table designator " + tag)
+  }
+  return expected.size
 }
 
 // Envelope checks only. PKB-A2 owns full Gerber/Excellon syntax/geometry.
@@ -159,11 +224,13 @@ try {
   } else {
     validateExtracted(root); validateArchive(root, true)
     const result = validateCircuit(root)
+    const assemblyCount = validateAssembly(root, result.circuit)
     if (previous) compareRoots(root, previous)
     console.log("package-structure\tPASS\t14 members; " + result.components + " components")
     console.log("circuit-warnings\t" + (result.warnings.length ? "NOT_VERIFIED" : "NONE_EMITTED") + "\t" + result.warnings.length)
     console.log("syntax-and-geometry\tNOT_VERIFIED\tPKB-A2/A4 required")
-    console.log("assembly-identities\tNOT_VERIFIED\tPKB-A7 required")
+    console.log("assembly-identities\tPASS\t" + assemblyCount + " unique source-linked records")
+    console.log("assembly-part-qualification\tNOT_VERIFIED\tphysical package and polarity review required")
     console.log("electrical-and-manufacturing\tNOT_VERIFIED\tindependent review required")
   }
 } catch (error) {

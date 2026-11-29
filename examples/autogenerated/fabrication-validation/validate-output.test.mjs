@@ -57,7 +57,7 @@ test.after(() => fs.rmSync(scratch, { recursive: true, force: true }))
 for (const [name, mutate] of [
   ["missing copper and NPTH", root => { for (const member of ["F_Cu.gbr", "drill_npth.drl"]) fs.unlinkSync(path.join(directory(root), member)) }],
   ["241-byte non-Excellon drill", root => fs.writeFileSync(path.join(directory(root), "drill.drl"), "x".repeat(241))],
-  ["matrix D1 hidden by MCU D1", root => circuitEdit(root, rows => { rows.find(item => item.type === "source_component" && item.name === "D1" && item.ftype === "simple_diode").name = "RENAMED" })],
+  ["missing scoped K1 diode", root => circuitEdit(root, rows => { rows.find(item => item.type === "source_component" && item.name === "D13" && item.ftype === "simple_diode").name = "RENAMED" })],
 ]) test("reproduce original false PASS: " + name, () => {
   const root = fixture()
   const scripts = path.join(root, "pcb/scripts")
@@ -77,6 +77,7 @@ test("unchanged real package, warning state and repeat execution", () => {
   assert.match(first, /package-structure\tPASS/)
   assert.match(first, /circuit-warnings\tNOT_VERIFIED\t89/)
   assert.match(first, /syntax-and-geometry\tNOT_VERIFIED/)
+  assert.match(first, /assembly-identities\tPASS\t63 unique source-linked records/)
   assert.equal(first, positive(root))
 })
 for (const name of ["F_Cu.gbr", "drill_npth.drl"]) test("missing required " + name, () => {
@@ -99,10 +100,10 @@ test("missing K12", () => {
   circuitEdit(root, rows => rows.splice(rows.findIndex(item => item.type === "source_component" && item.name === "K12"), 1))
   negative(root, "components: K12 is missing")
 })
-test("unrelated MCU D1 cannot hide renamed matrix D1", () => {
+test("unrelated MCU D1 cannot hide a missing K1 diode", () => {
   const root = fixture()
-  circuitEdit(root, rows => { rows.find(item => item.type === "source_component" && item.name === "D1" && item.ftype === "simple_diode").name = "RENAMED" })
-  negative(root, "components: matrix D1 is missing")
+  circuitEdit(root, rows => { rows.find(item => item.type === "source_component" && item.name === "D13" && item.ftype === "simple_diode").name = "RENAMED" })
+  negative(root, "components: matrix D13 is missing")
 })
 test("scope is independent of generated IDs", () => {
   const root = fixture()
@@ -129,6 +130,50 @@ test("missing group identities cannot form a false match", () => {
   circuitEdit(root, rows => { for (const item of rows) if (item.source_group_id === "source_group_1") delete item.source_group_id })
   negative(root, "components: K1 has missing or ambiguous scope")
 })
+function assemblyEdit(root, member, edit) {
+  const filename = path.join(directory(root), member)
+  const previous = fs.readFileSync(filename, "utf8")
+  const replacement = edit(previous)
+  assert.notEqual(replacement, previous)
+  fs.writeFileSync(filename, replacement)
+  repack(root)
+}
+for (const member of ["bom.csv", "pick_and_place.csv"]) test("duplicate D1 in " + member, () => {
+  const root = fixture()
+  assemblyEdit(root, member, csv => csv.replace(/^D13,/m, "D1,"))
+  negative(root, "assembly: duplicate D1 in " + member)
+})
+test("missing placement with an otherwise intact archive", () => {
+  const root = fixture()
+  assemblyEdit(root, "pick_and_place.csv", csv => csv.replace(/^D13,[^\r\n]*\r?\n/m, ""))
+  negative(root, "assembly: missing placement row for D13")
+})
+test("quoted CSV fields preserve their exact identities", () => {
+  const root = fixture()
+  assemblyEdit(root, "bom.csv", csv => csv.replace(/^D13,,,,/m, '"D13","quoted, value",,,'))
+  positive(root)
+})
+test("independent source placement must match center, side and rotation", async t => {
+  for (const [from, to, failure] of [
+    ["-8.575", "-8.576", "center"], ["bottom", "top", "side"], [",0", ",180", "rotation"],
+  ]) await t.test(failure, () => {
+    const root = fixture()
+    assemblyEdit(root, "pick_and_place.csv", csv =>
+      csv.replace(/^D13,[^\r\n]*/m, row => row.replace(from, to)))
+    negative(root, "assembly: placement " + failure + " differs for D13")
+  })
+})
+test("BOM candidate must be bound to the named source component", () => {
+  const root = fixture()
+  assemblyEdit(root, "bom.csv", csv => csv.replace(/^D13,,,,/m, "D13,,,,C965799"))
+  negative(root, "assembly: supplier candidate differs for D13")
+})
+test("the current exporter cannot qualify DNP", () => {
+  const root = fixture()
+  circuitEdit(root, rows => rows.find(item => item.type === "pcb_component").do_not_place = true)
+  negative(root, "assembly: unsupported placement disposition")
+})
+
 test("unexpected extracted member", () => {
   const root = fixture()
   fs.writeFileSync(path.join(directory(root), "stale.gbr"), "stale")

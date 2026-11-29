@@ -8,7 +8,7 @@ The ordered supplier candidates come unchanged from committed Circuit JSON at
 `f31d49c3e518faee75348e208e916ce11eac66178bde01932395fdb658a2a5cb`.
 The 52 exact lookup requests retain the full source-component descriptor,
 scoped generated identity and literal requested footprint. Equal names in
-different scopes cannot share a result accidentally.
+different scopes cannot share a result accidentally. The K1 diode lookup now names D13. Its source ID, scope, footprint and empty candidate list are identical to the original D1 lookup. The recorded external responses are byte-identical.
 
 The 18 supplier footprint responses were read on 15 November 2026 through
 `@tscircuit/eval` 0.0.1217's existing `PartsEngine.fetchPartCircuitJson` using
@@ -19,7 +19,7 @@ normalization. The missing C1002 footprint remains an explicit recorded error;
 it is not repaired by selecting another part.
 
 `sha256.tsv` binds both external API payload files. The replay also binds the
-unchanged `movement-prototype.tsx` and `package-lock.json` digests. Missing or
+current `movement-prototype.tsx` and pinned `package-lock.json` digests. Missing or
 modified inputs, duplicate queries, changed descriptor/footprint, invalid
 response shapes and unknown product numbers fail. Results are copied before
 being returned so a caller cannot mutate later responses.

@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { createHash } from "node:crypto"
 
-export const boardHash = "2a59a798a87028f27429991902ba0601f7f8f60993536cec29af8884a5e8eaf5"
+export const boardHash = "0e7474eaed3c20df14d46a7b238c50f01e9ab9810bcc030333301d5e14506fc7"
 export const lockHash = "82815f4feb468e3fbb35ad67ca7bbfe7c275a5402bce77291d1fcb5953bce114"
 const stable = value => Array.isArray(value) ? value.map(stable)
   : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value

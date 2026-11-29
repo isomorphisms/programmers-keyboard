@@ -39,7 +39,7 @@ COMPONENTS:
  - TP_SWDIO: TP_SWDIO, source_component
  - TP_3V3: TP_3V3, source_component
  - K1: K1, source_component
- - D1: D1, source_component
+ - D13: D13, source_component
  - K2: K2, source_component
  - D2: D2, source_component
  - K3: K3, source_component
@@ -244,9 +244,9 @@ NET: V3V3
   - C_IOVDD6 pin1 (+)
   - C_IOVDD5 pin1 (+)
 
-NET: D1_pos
+NET: D13_pos
   - K1 pin1
-  - D1 pin1 (+)
+  - D13 pin1 (+)
 
 NET: D2_pos
   - K2 pin1
@@ -264,7 +264,7 @@ NET: ROW0
   - D4 pin2 (-)
   - D3 pin2 (-)
   - D2 pin2 (-)
-  - D1 pin2 (-)
+  - D13 pin2 (-)
 
 NET: D5_pos
   - K5 pin1
@@ -579,11 +579,11 @@ TP_3V3
 - pin1: NETS(V3V3)
 
 K1
-- pin1: NETS(D1_pos)
+- pin1: NETS(D13_pos)
 - pin2: NETS(COL0)
 
-D1
-- pin1(pos, anode, left): NETS(D1_pos)
+D13
+- pin1(pos, anode, left): NETS(D13_pos)
 - pin2(neg, cathode, right): NETS(ROW0)
 
 K2
