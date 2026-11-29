@@ -54,9 +54,9 @@ test("original resistor alternatives retain order and return fresh objects", () 
   result.jlcpcb[1] = "MUTATED"
   assert.equal(engine.findPart(request).jlcpcb[1], "C60491")
 })
-test("same-name MCU D1 cannot alias matrix D1", () => {
+test("the MCU scope cannot borrow the K1 diode lookup", () => {
   const engine = createSupplierReplay(pcb)
-  const request = structuredClone(lookups.find(row => row.request.sourceComponent.name === "D1").request)
+  const request = structuredClone(lookups.find(row => row.request.sourceComponent.name === "D13").request)
   engine.findPart(request)
   request.sourceComponent.source_component_id = "source_component_19"
   request.sourceComponent.source_group_id = "source_group_0"

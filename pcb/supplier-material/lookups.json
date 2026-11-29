@@ -685,7 +685,7 @@
         "type": "source_component",
         "source_component_id": "source_component_40",
         "ftype": "simple_diode",
-        "name": "D1",
+        "name": "D13",
         "are_pins_interchangeable": false,
         "source_group_id": "source_group_1"
       },
