@@ -2,7 +2,7 @@ name: Movement maintained-code reliability
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [programmers-keyboard]
   workflow_dispatch:
 permissions:
   contents: read
