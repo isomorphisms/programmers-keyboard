@@ -29,7 +29,11 @@ All tables below use row-major matrix positions: position 0 is row 0/column 0, p
 
 ## Concept Separation
 
-The existing rendered rows are 4 + 2, which fit directly in the common matrix.
+The electrical positions remain independent of keycap width. The first six
+contacts retain their earlier functions. In physical order, the top row uses
+0, 1, 4, 5. The middle row uses 7, 2, 3, 6, 8. The thumb row uses 9 and 10,
+one contact per bar. The two double-space switches each send two spaces, so
+pressing both produces four without a chord recognizer.
 
 | Position | Current meaning | Sample host encoding |
 | ---: | --- | --- |
@@ -39,6 +43,20 @@ The existing rendered rows are 4 + 2, which fit directly in the common matrix.
 | 3 | SINGLE SPACE | one ASCII space |
 | 4 | INDENT | `Tab` |
 | 5 | UNDERSCORE | `_` |
+| 6 | DOUBLE SPACE (right) | two ASCII spaces |
+| 7 | BEGIN TEXT | F23 → ␂ (U+2402) |
+| 8 | END TEXT | F24 → ␃ (U+2403) |
+| 9 | SPACE WITHIN NAME | `_` on a US layout |
+| 10 | NEXT TOKEN | F22 → ␟ (U+241F) |
+
+The large name key needs one press with no manual Shift. Its report and the
+literal underscore report coincide on the wire. An application cannot recover
+which switch produced that character. F22–F24 require a cooperating host.
+The [sample editor](../../host/name-space.html) translates them only while
+the source field has focus and the keys reach it unmodified. Its on-screen
+Backspace is an editing convenience outside the sample switch map.
+The three visible characters are Unicode control pictures. No control bytes,
+command submission or stream EOF are sent by those switches.
 
 `QUAD SPACE` is kept as a distinct semantic action from `FOUR SPACES`; this sample interprets the former as the Unicode EM QUAD rather than silently making the two keys identical.
 

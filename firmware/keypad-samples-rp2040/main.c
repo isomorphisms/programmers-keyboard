@@ -70,6 +70,15 @@ static const chord_t macro_underscore[] = {
     {KEYBOARD_MODIFIER_LEFTSHIFT, HID_KEY_MINUS},
 };
 
+/* One thumb switch per action. Only the US text encoding coincides with '_'. */
+static const chord_t space_within_name[] ← {
+    {KEYBOARD_MODIFIER_LEFTSHIFT, HID_KEY_MINUS},
+};
+/* The focused host interprets these. Never send Enter or terminal EOF. */
+static const chord_t next_token[] ← {{0, HID_KEY_F22}};
+static const chord_t begin_text[] ← {{0, HID_KEY_F23}};
+static const chord_t end_text[] ← {{0, HID_KEY_F24}};
+
 static const key_binding_t keymap[KEY_COUNT] = {
     BIND(macro_quad_space),
     BIND(macro_four_spaces),
@@ -77,9 +86,13 @@ static const key_binding_t keymap[KEY_COUNT] = {
     BIND(macro_single_space),
     BIND(macro_indent),
     BIND(macro_underscore),
+    BIND(macro_double_space), /* 6: right of single space */
+    BIND(begin_text),
+    BIND(end_text),
+    BIND(space_within_name),
+    BIND(next_token),
     UNUSED_BINDING, UNUSED_BINDING, UNUSED_BINDING, UNUSED_BINDING,
-    UNUSED_BINDING, UNUSED_BINDING, UNUSED_BINDING, UNUSED_BINDING,
-    UNUSED_BINDING, UNUSED_BINDING,
+    UNUSED_BINDING,
 };
 
 #elif KEYPAD_LAYOUT == LAYOUT_INCANTATION
