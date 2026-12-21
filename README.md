@@ -15,6 +15,9 @@ The repository contains generated keypad layouts and the first routed hardware s
 - command-history search and completion
 - several visible paste buffers
 
+The [host experiment](host/README.md) replays semantic command requests
+against Grease D. It runs without a keypad.
+
 Layout previews are in [`pictures of the keypads`](pictures%20of%20the%20keypads). [`render-keypads`](render-keypads) generates them from ordinary Idris 2: Idris writes SVG layouts, then standard Debian tools produce PNG previews and raw PGM copies.
 
 ## Movement keypad prototype

@@ -1,0 +1,42 @@
+#!/usr/bin/env grease
+# Replay one sequence of semantic requests in a single native editor.
+# No key codes, cursor arithmetic, source parsing, shell evaluation or submit.
+if (len(ARGV) < 4) {
+  echo 'usage: command-fields.grease ABSOLUTE_GREASE SOURCE BYTE|end EVENT ...' >&2
+  exit 2
+}
+var grease = ARGV[0]
+if (not grease.startsWith('/')) { echo 'Supply an absolute Grease D path' >&2; exit 2 }
+var fixed = {
+  'SHOW': 'show',
+  'NEXT FIELD': 'next',
+  'PREVIOUS FIELD': 'prev',
+  'START INCANTATION': 'start',
+  'END INCANTATION': 'end',
+  'SHOW ARGUMENTS / FLAGS': 'options',
+  'OPTIONS': 'options',
+  'EXAMPLES': 'examples',
+  'ASK ABOUT TOOL': 'ask-tool',
+  'ASK ABOUT CURRENT FIELD': 'ask',
+  'CLOSE DELIMITERS': 'close',
+  'UNDO': 'undo',
+}
+var payloads = {
+  'NAMED ARGUMENT': 'named',
+  'REPLACE FIELD': 'replace',
+  'ADD WORD': 'word',
+  'ASK': 'ask',
+}
+var actions = []
+for event in (ARGV[3:]) {
+  var parts = event.split(':', count ↦ 1)
+  if (len(parts) === 1 and event in fixed) {
+    call actions->append(fixed[event])
+  } elif (len(parts) === 2 and parts[0] in payloads and len(parts[1]) > 0) {
+    call actions->append(payloads[parts[0]] ++ ':' ++ parts[1])
+  } else {
+    echo 'Unknown semantic event or missing payload' >&2
+    exit 2
+  }
+}
+"$grease" --edit "$[ARGV[1]]" "$[ARGV[2]]" @actions

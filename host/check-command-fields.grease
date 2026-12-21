@@ -1,0 +1,49 @@
+#!/usr/bin/env grease
+# The response is TSV. Expected offsets and contents are literal fixtures.
+if (len(ARGV) !== 1) { echo 'Supply the absolute Grease D executable' >&2; exit 2 }
+var grease = ARGV[0]
+if (not grease.startsWith('/')) { exit 2 }
+var directory = $(dirname "$0")
+var driver = "$directory/command-fields.grease"
+var tab = b'\t'
+var source = "write red blue"
+var events = [
+  'SHOW ARGUMENTS / FLAGS', 'NEXT FIELD', 'NEXT FIELD', 'PREVIOUS FIELD',
+  'NAMED ARGUMENT:sep', "REPLACE FIELD:': '", 'ASK ABOUT CURRENT FIELD',
+  'ASK ABOUT TOOL', 'EXAMPLES', 'ASK:How do I join words?', 'UNDO', 'UNDO',
+]
+var rows = @("$grease" "$driver" "$grease" "$source" 0 @events)
+assert [len(rows) === 12]
+assert [rows[0].split(tab)[8] === 'sep end json j8 n']
+assert [rows[1].split(tab)[2:4] === ['6', '9']]
+assert [rows[2].split(tab)[2:4] === ['10', '14']]
+assert [rows[3] === rows[1]]
+assert [rows[4].split(tab)[:7] === ['incomplete', '24', '24', '24', 'named', 'write', 'sep']]
+assert [rows[5].split(tab)[7] === "write red blue (sep ↦ ': ')"]
+for i in ([6, 7, 8, 9]) {
+  assert [rows[i].split(tab)[:8] === rows[5].split(tab)[:8]]
+  assert [len(rows[i].split(tab)[8]) > 0]
+}
+assert [rows[6] !== rows[7]]
+assert [rows[10] === rows[4]]
+assert [rows[11] === rows[3]]
+var build = ['REPLACE FIELD:write', 'ADD WORD:red', 'ADD WORD:blue']
+var created = @("$grease" "$driver" "$grease" '' 0 @build)
+assert [created[2].split(tab)[7] === source]
+
+var pending = 'write -- $[toJson([1,2]; sp'
+var fixes = [
+  'OPTIONS', 'NAMED ARGUMENT:space', 'REPLACE FIELD:0',
+  'CLOSE DELIMITERS', 'START INCANTATION', 'END INCANTATION',
+]
+var nested = @("$grease" "$driver" "$grease" "$pending" end @fixes)
+assert [len(nested) === 6]
+assert [nested[0].split(tab)[8] === 'space']
+assert [nested[3].split(tab)[7] === 'write -- $[toJson([1,2]; space ↦ 0)]']
+assert [nested[4].split(tab)[1] === '0']
+assert [nested[5].split(tab)[1] === '38']
+
+# The existing submission operation must never be routed to an edit.
+try { "$grease" "$driver" "$grease" 'exit 0' end 'FINISH INCANTATION' 2>/dev/null }
+assert [_error.code === 2]
+write -- 'PASS command field replay'
