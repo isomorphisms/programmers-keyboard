@@ -3,7 +3,7 @@ name: Verify Movement prototype Gerbers
 on:
   push:
     branches:
-      - main
+      - programmers-keyboard
     paths:
       - "pcb/**"
       - "fabrication/**"
