@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   reliability:
     runs-on: ubuntu-24.04
@@ -15,25 +14,37 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Build and qualify the pinned host ICK compiler
         id: ick
-        uses: isomorphisms/ai-ci/ick-host@1492cf1bb736c56e5aed00a10a615676b4e19e49
-      - name: Acquire the qualified Grease host engine
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: isomorphisms/ai-ci/ick-host@87efb730cbd6970b111b486715f0c7b069a50f56
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: isomorphisms/catfood
+          ref: 609a9628d5a52860f956bf62e0914a0cd03292ae
+          path: .tools/catfood
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: dilapidated-shed/grease
-          run-id: 41253994123
-          artifact-ids: 14161714564
-          merge-multiple: true
-          github-token: ${{ github.token }}
-          path: grease
-      - name: Bind the verified Grease entrypoint
-        uses: isomorphisms/ai-ci/.github/actions/charcoal-grease@ebfb667b64009f0c0bdf9dcfafb7884196786ef5
+          ref: f19c94c6df18cddbdc1e81463e5bd689533e3c13
+          path: .tools/runtime/grease
+          submodules: true
+          persist-credentials: false
+      - name: Build Grease from pinned source with the qualified ICK compiler
+        env:
+          CATFOOD_ROOT: ${{ github.workspace }}/.tools/runtime
+          CATFOOD_JOBS: '2'
+          CC: ${{ steps.ick.outputs.compiler }} ${{ steps.ick.outputs.link_flags }} -std=gnu11
+          MAKEFLAGS: --old-file=Python/opcode_targets.h
+        run: |
+          test "$(git -C "$CATFOOD_ROOT/grease/source" rev-parse HEAD)" = 6d29702a10ea9eb72a43950554dbcd4174d07a89
+          sh .tools/catfood/build-tools.sh
+          "$CATFOOD_ROOT/.build/grease/bin/grease" --version
       - name: Execute maintained firmware and targeted mutants
         env:
-          ASAN_OPTIONS: detect_leaks=0
           ICK_LINK_FLAG: ${{ steps.ick.outputs.link_flags }}
-        run: grease/bin/grease firmware/movement-rp2040/tests/test-reliability.grease "${{ steps.ick.outputs.compiler }}" "$RUNNER_TEMP/movement-reliability"
+        run: .tools/runtime/.build/grease/bin/grease firmware/movement-rp2040/tests/test-reliability.grease "${{ steps.ick.outputs.compiler }}" "$RUNNER_TEMP/movement-reliability"
       - name: Retain traces and compiler identity
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
