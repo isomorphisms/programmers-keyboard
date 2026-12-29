@@ -3,7 +3,7 @@ name: Render keypads
 on:
   push:
     branches:
-      - main
+      - programmers-keyboard
   pull_request:
   workflow_dispatch:
 
