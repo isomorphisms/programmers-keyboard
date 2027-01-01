@@ -15,6 +15,11 @@ The repository contains generated keypad layouts and the first routed hardware s
 - command-history search and completion
 - several visible paste buffers
 
+[Try command editing without a keypad](host/README.md). Move from `blue`
+to the entire quoted separator in `write red blue (sep ↦ ', ')`. Inspect
+the field, replace it and undo the edit. With `ssh` pending, press `?` to
+browse tasks offline. The command stays in the editor.
+
 Layout previews are in [`pictures of the keypads`](pictures%20of%20the%20keypads). [`render-keypads`](render-keypads) generates them from ordinary Idris 2: Idris writes SVG layouts, then standard Debian tools produce PNG previews and raw PGM copies.
 
 ## Space within a name

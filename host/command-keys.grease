@@ -1,0 +1,66 @@
+# Shared vocabulary for the replay driver and terminal keys.
+var tab = b'\t'
+var fixed = {
+  'SHOW': 'show',
+  'RETURN TO TYPING': 'show',
+  'ASK': 'ask',
+  'NEXT FIELD': 'next',
+  'PREVIOUS FIELD': 'prev',
+  'START INCANTATION': 'start',
+  'END INCANTATION': 'end',
+  'SHOW ARGUMENTS / FLAGS': 'options',
+  'OPTIONS': 'options',
+  'EXAMPLES': 'examples',
+  'ASK ABOUT TOOL': 'ask-tool',
+  'ASK ABOUT CURRENT FIELD': 'ask',
+  'CLOSE DELIMITERS': 'close',
+  'UNDO': 'undo',
+}
+var payloads = {
+  'NAMED ARGUMENT': 'named',
+  'REPLACE FIELD': 'replace',
+  'ADD WORD': 'word',
+  'ASK': 'ask',
+}
+
+func editor_action(event) {
+  var parts = event.split(':', count ↦ 1)
+  if (len(parts) === 1 and event in fixed) { return (fixed[event]) }
+  if (len(parts) === 2 and parts[0] in payloads and len(parts[1]) > 0) {
+    return (payloads[parts[0]] ++ ':' ++ parts[1])
+  }
+  return ('')
+}
+
+func task_topic(event, subject) {
+  if (event === 'ASK') { return (subject) }
+  if (not event.startsWith('ASK:')) { return ('') }
+  var topic = event.split(':', count ↦ 1)[1].trim().lower()
+  if (topic === 'what can i do from here?') { return (subject) }
+  return (topic)
+}
+
+# Only the parser knows which command owns the selection. Never replace
+# a local declaration, its options, an example or an editor diagnostic.
+func with_task_help(row, event) {
+  var fields = row.split(tab)
+  assert [len(fields) === 9]
+  if (fields[0] !== 'ok' or fields[5] !== 'ssh' or
+      fields[8] !== 'No declaration here for this call.' or
+      (event !== 'ASK' and not event.startsWith('ASK:'))) {
+    return (row)
+  }
+  var topic = task_topic(event, fields[5])
+  var table = $(cat "$directory/ssh-tasks.tsv")
+  var choices = []
+  for item in (table.split(b'\n')) {
+    var card = item.split(tab)
+    assert [len(card) === 3]
+    if (card[0].lower() === topic) {
+      call choices->append(card[1] ++ ' → ' ++ card[2])
+    }
+  }
+  if (len(choices) === 0) { return (row) }
+  setvar fields[8] = join(choices, b'\\n')
+  return (join(fields, tab))
+}

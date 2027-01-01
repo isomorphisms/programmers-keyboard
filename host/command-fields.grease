@@ -1,0 +1,30 @@
+#!/usr/bin/env grease
+# Replay one sequence of semantic requests in a single native editor.
+# No key codes, cursor arithmetic, source parsing, shell evaluation or submit.
+if (len(ARGV) < 4) {
+  echo 'usage: command-fields.grease ABSOLUTE_GREASE SOURCE BYTE|end EVENT ...' >&2
+  exit 2
+}
+var grease = ARGV[0]
+if (not grease.startsWith('/')) { echo 'Supply an absolute Grease D path' >&2; exit 2 }
+var directory = $(dirname "$0")
+source "$directory/command-keys.grease"
+
+# Validate the entire sequence before sending even the first action.
+var actions = []
+for event in (ARGV[3:]) {
+  var action = editor_action(event)
+  if (action === '') {
+    echo 'Unknown semantic event or missing payload' >&2
+    exit 2
+  }
+  call actions->append(action)
+}
+
+# Preserve every TSV column, even a trailing empty answer. @() trims whitespace.
+var result = $("$grease" --edit "$[ARGV[1]]" "$[ARGV[2]]" @actions)
+var rows = result.split(b'\n')
+assert [len(rows) === len(actions)]
+for i, row in (rows) {
+  write -- $[with_task_help(row, ARGV[i+3])]
+}
