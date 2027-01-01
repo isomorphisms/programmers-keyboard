@@ -12,7 +12,8 @@ var events = [
   'NAMED ARGUMENT:sep', "REPLACE FIELD:': '", 'ASK ABOUT CURRENT FIELD',
   'ASK ABOUT TOOL', 'EXAMPLES', 'ASK:How do I join words?', 'UNDO', 'UNDO',
 ]
-var rows = @("$grease" "$driver" "$grease" "$source" 0 @events)
+var rows_reply = $("$grease" "$driver" "$grease" "$source" 0 @events)
+var rows = rows_reply.split(b'\n')
 assert [len(rows) === 12]
 assert [rows[0].split(tab)[8] === 'sep end json j8 n']
 assert [rows[1].split(tab)[2:4] === ['6', '9']]
@@ -28,7 +29,8 @@ assert [rows[6] !== rows[7]]
 assert [rows[10] === rows[4]]
 assert [rows[11] === rows[3]]
 var build = ['REPLACE FIELD:write', 'ADD WORD:red', 'ADD WORD:blue']
-var created = @("$grease" "$driver" "$grease" '' 0 @build)
+var created_reply = $("$grease" "$driver" "$grease" '' 0 @build)
+var created = created_reply.split(b'\n')
 assert [created[2].split(tab)[7] === source]
 
 var pending = 'write -- $[toJson([1,2]; sp'
@@ -36,14 +38,113 @@ var fixes = [
   'OPTIONS', 'NAMED ARGUMENT:space', 'REPLACE FIELD:0',
   'CLOSE DELIMITERS', 'START INCANTATION', 'END INCANTATION',
 ]
-var nested = @("$grease" "$driver" "$grease" "$pending" end @fixes)
+var nested_reply = $("$grease" "$driver" "$grease" "$pending" end @fixes)
+var nested = nested_reply.split(b'\n')
 assert [len(nested) === 6]
 assert [nested[0].split(tab)[8] === 'space']
 assert [nested[3].split(tab)[7] === 'write -- $[toJson([1,2]; space ↦ 0)]']
 assert [nested[4].split(tab)[1] === '0']
 assert [nested[5].split(tab)[1] === '38']
 
-# The existing submission operation must never be routed to an edit.
-try { "$grease" "$driver" "$grease" 'exit 0' end 'FINISH INCANTATION' 2>/dev/null }
+# A quoted value can itself contain spaces and colons. The byte spans here
+# differ from code point positions. Selecting an existing name is not an edit.
+var spaced = "write 'δ Δ' (sep ↦ ' x: y ')"
+var inspect = [
+  'NEXT FIELD', 'NEXT FIELD', 'NAMED ARGUMENT:sep', 'OPTIONS',
+  'ASK ABOUT CURRENT FIELD', 'ASK ABOUT TOOL', 'EXAMPLES',
+  "REPLACE FIELD:'κ:χ'", 'UNDO', 'UNDO',
+]
+var seen = $("$grease" "$driver" "$grease" "$spaced" 0 @inspect)
+var fields = seen.split(b'\n')
+assert [len(fields) === 10]
+assert [fields[0].split(tab)[2:5] === ['6', '13', 'word']]
+assert [fields[1].split(tab) === ['ok', '23', '23', '31', 'named', 'write', 'sep', spaced, '']]
+assert [fields[2] === fields[1]]
+assert [fields[3].split(tab)[8] === 'end json j8 n']
+assert [fields[4].split(tab)[8].contains('sep — Str between words')]
+assert [fields[5].split(tab)[8].contains('n — Bool. Suppress the ending')]
+assert [fields[6].split(tab)[8] === "write red blue (sep ↦ ', ')"]
+assert [fields[7].split(tab)[7] === "write 'δ Δ' (sep ↦ 'κ:χ')"]
+assert [fields[8] === fields[1]]
+assert [fields[9].split(tab)[0] === 'refused']
+
+# An ASK should show possible tasks while declarations remain unknown.
+# Preserve even a cursor inside the command, including after dismissal.
+var browse = [
+  'SHOW', 'ASK', 'ASK:What can I do from here?', 'ASK:Sign in with a key',
+  'RETURN TO TYPING', 'OPTIONS', 'EXAMPLES', 'UNDO',
+]
+var replies = $("$grease" "$driver" "$grease" ssh 1 @browse)
+var answers = replies.split(b'\n')
+assert [len(answers) === 8]
+for answer in (answers[:7]) {
+  assert [answer.split(tab)[:8] === ['ok', '1', '0', '3', 'command', 'ssh', '', 'ssh']]
+}
+assert [answers[1] === answers[2]]
+var goals = answers[1].split(tab)[8].split(b'\\n')
+assert [len(goals) === 3]
+assert [goals[0].startsWith('Open a remote shell →')]
+assert [goals[1].startsWith('Sign in with a key →')]
+assert [goals[2].startsWith('Run one remote command →')]
+var choices = answers[3].split(tab)[8]
+assert [choices.contains('I have no suitable key → Create a key pair on this device')]
+assert [choices.contains('I recognize a .pub file → Find the matching private key')]
+assert [choices.contains('This key authenticated this account on a fresh connection → Connect with the accepted key')]
+assert [answers[4] === answers[0]]
+assert [answers[5].split(tab)[8] === 'unknown']
+assert [answers[6].split(tab)[8] === 'unknown']
+assert [answers[7].split(tab)[0] === 'refused']
+
+# Ask at two different positions in one pipeline. A literal word, and
+# even a same-named local declaration, must not trigger external help.
+var stages_reply = $("$grease" "$driver" "$grease" 'write ssh | ssh example' 8 ASK 'NEXT FIELD' ASK)
+var stages = stages_reply.split(b'\n')
+assert [stages[0].split(tab)[8].startsWith('Write the operand words.')]
+assert [stages[2].split(tab)[8] === answers[1].split(tab)[8]]
+var local_reply = $("$grease" "$driver" "$grease" 'proc ssh (; ; flight=1) { echo foo }; ssh' end OPTIONS ASK)
+var local = local_reply.split(b'\n')
+assert [local[0].split(tab)[8] === 'flight']
+assert [local[1].split(tab)[8].contains('declared in this buffer')]
+
+# Nonempty text alone would allow canned or unrelated advice.
+assert [rows[9].split(tab)[8].contains('Choose named:sep')]
+var hole_reply = $("$grease" "$driver" "$grease" "$pending" end 'NAMED ARGUMENT:space' 'CLOSE DELIMITERS')
+var hole = hole_reply.split(b'\n')
+assert [hole[1].split(tab)[0] === 'refused']
+assert [hole[1].split(tab)[1:8] === hole[0].split(tab)[1:8]]
+var duplicate_reply = $("$grease" "$driver" "$grease" 'write a (sep ↦ ", ", sep ↦ "; ")' 0 'NAMED ARGUMENT:sep')
+var duplicate = duplicate_reply.split(b'\n')
+assert [duplicate[0].split(tab)[0] === 'refused']
+
+# A refusal cannot execute even the valid prefix. Submission and completion
+# belong to the host that receives them, outside this edit-only protocol.
+var sandbox = $(mktemp -d)
+var sentinel = "$sandbox/ran"
+var dormant = "touch '$sentinel'"
+var inspected_reply = $("$grease" "$driver" "$grease" "$dormant" 0 ASK EXAMPLES 'NEXT FIELD')
+var inspected = inspected_reply.split(b'\n')
+assert [inspected[2].split(tab)[7] === dormant]
+for forbidden in (['FINISH INCANTATION', 'TAB / COMPLETE', 'CHANT HISTORY', 'DONE', 'ASK:', 'REPLACE FIELD:']) {
+  try { "$grease" "$driver" "$grease" "$dormant" end SHOW "$forbidden" 2>/dev/null }
+  assert [_error.code === 2]
+}
+try { "$grease" "$driver" "$grease" 'write λ' 7 SHOW 2>/dev/null }
 assert [_error.code === 2]
-write -- 'PASS command field replay'
+rmdir "$sandbox"
+
+# Exercise the displayed controls, including an undo across a query.
+var panel = "$directory/try-command-fields.grease"
+var preview = $(write -- n n 'a sep' "v ', '" f r u u q | "$grease" "$panel" "$grease" "write 'δ Δ' blue" 0)
+assert [preview.contains("write ⟨'δ Δ'⟩ blue")]
+assert [preview.contains("write 'δ Δ' blue (sep ↦ ⟨', '⟩)")]
+assert [preview.contains('sep — Str between words')]
+assert [preview.contains('? ask')]
+assert [len(preview.split("write 'δ Δ' ⟨blue⟩")) === 3]
+for request in (['?', '? What can I do from here?']) {
+  var journey = $(write -- "$request" 2 r q | "$grease" "$panel" "$grease" ssh 1)
+  assert [journey.contains('2. Sign in with a key')]
+  assert [journey.contains('I recognize a .pub file → Find the matching private key')]
+  assert [len(journey.split('cursor 1  selection 0..3')) === 5]
+  assert [len(journey.split('⟨ssh⟩')) === 5]
+}
+write -- 'PASS command field replay, offline task discovery and host controls'

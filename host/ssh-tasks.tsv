@@ -1,0 +1,16 @@
+ssh	Open a remote shell	Work interactively on the remote machine using an accepted login.
+Open a remote shell	I can already sign in	Open a remote shell
+ssh	Sign in with a key	Use a key for this account next time. Start with what you know about the device and the account.
+Sign in with a key	I haven't looked for keys yet	Look for a local key
+Sign in with a key	I have no suitable key	Create a key pair on this device
+Sign in with a key	I recognize a .pub file	Find the matching private key
+Sign in with a key	I have several keys to choose from	Choose the identity you want to use
+Sign in with a key	I selected a key; acceptance is unknown	Test a fresh login with the selected key
+Sign in with a key	This key needs enrollment; I have an authorized login	Enroll the public half for this account
+Sign in with a key	This key needs enrollment through an administrator	Ask the account administrator to enroll it
+Sign in with a key	Enrollment was attempted	Test a fresh login with the selected key
+Sign in with a key	I signed in with the account password	Test a fresh login with the selected key
+Sign in with a key	This key authenticated this account on a fresh connection	Connect with the accepted key
+Sign in with a key	This account disallows key login	Check the account's permitted sign-in methods
+ssh	Run one remote command	Get a result from that machine and return to your prompt.
+Run one remote command	I can already sign in	Run one remote command

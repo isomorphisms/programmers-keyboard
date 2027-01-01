@@ -1,0 +1,74 @@
+#!/usr/bin/env grease
+# Host demonstration. The labels below do not set physical switch positions.
+if (len(ARGV) !== 3 or not ARGV[0].startsWith('/')) {
+  echo 'usage: try-command-fields.grease ABSOLUTE_GREASE SOURCE BYTE|end' >&2
+  exit 2
+}
+var grease = ARGV[0]
+var directory = $(dirname "$0")
+source "$directory/command-keys.grease"
+var keys = {
+  'n': 'NEXT FIELD', 'p': 'PREVIOUS FIELD',
+  's': 'START INCANTATION', 'e': 'END INCANTATION',
+  'o': 'OPTIONS', 'x': 'EXAMPLES', 'f': 'ASK ABOUT CURRENT FIELD',
+  't': 'ASK ABOUT TOOL', '?': 'ASK', 'r': 'RETURN TO TYPING',
+  'c': 'CLOSE DELIMITERS', 'u': 'UNDO',
+}
+var with_value = {'a': 'NAMED ARGUMENT', 'v': 'REPLACE FIELD', 'w': 'ADD WORD', '?': 'ASK'}
+
+# Keep one native editor alive. Its stdin gets an action per line and its
+# stdout returns a state per action, including the initial selection.
+var workspace = $(mktemp -d)
+trap --add EXIT {
+  rm -f "$workspace/actions"
+  rmdir "$workspace"
+}
+mkfifo "$workspace/actions"
+exec 3<&0 4>&1
+var event = 'SHOW'
+"$grease" --edit "$[ARGV[1]]" "$[ARGV[2]]" < "$workspace/actions" | while read --raw-line {
+  var state = with_task_help(_reply, event).split(tab)
+  # The editor reports offsets in the original UTF-8, before TSV escaping.
+  # Split escaped backslashes first, so a literal \n stays two characters.
+  var segments = []
+  for part in (state[7].split(b'\\\\')) {
+    call segments->append(part.replace(b'\\t', b'\t').replace(b'\\n', b'\n').replace(b'\\r', b'\r'))
+  }
+  var source = join(segments, b'\\')
+  var left = int(state[2])
+  var right = int(state[3])
+  write -- "[$[state[0]]]  cursor $[state[1]]  selection $left..$right (UTF-8 bytes)" >&4
+  write --j8 -- $[source[:left] ++ '⟨' ++ source[left:right] ++ '⟩' ++ source[right:]] >&4
+  var goals = {}
+  if (len(state[8]) > 0) {
+    for i, line in (state[8].split(b'\\n')) {
+      if (state[5] === 'ssh' and task_topic(event, state[5]) === 'ssh' and line.contains(' → ')) {
+        var number = str(i+1)
+        setvar goals[number] = line.split(' → ', count ↦ 1)[0]
+        write --j8 -- "$number. $line" >&4
+      } else {
+        write --j8 -- "$line" >&4
+      }
+    }
+    if (len(goals) > 0) { write -- 'Type a number to inspect that goal.' >&4 }
+  }
+  write -- 'p previous field   n next field   s start   e end   o options   x examples' >&4
+  write -- 'a NAME named argument   v VALUE replace   w WORD add   c close   u undo' >&4
+  write -- '? ask   ? GOAL inspect   f ask field   t ask tool   r return to typing   q quit' >&4
+  write -n -- '> ' >&4
+  if ! read --raw-line <&3 { break }
+  var pieces = _reply.split(' ', count ↦ 1)
+  var key = pieces[0]
+  if (_reply === 'q') { break }
+  if (_reply in goals) {
+    setvar event = 'ASK:' ++ goals[_reply]
+  } elif (len(pieces) === 1 and key in keys) {
+    setvar event = keys[key]
+  } elif (len(pieces) === 2 and key in with_value and len(pieces[1]) > 0) {
+    setvar event = with_value[key] ++ ':' ++ pieces[1]
+  } else {
+    write -- 'Choose a listed action. No command will run.' >&4
+    setvar event = 'SHOW'
+  }
+  write -- $[editor_action(event)]
+} > "$workspace/actions"
