@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space within a name · Programmer’s Keyboard</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #13181b; color: #f1f2e9; font: 16px/1.4 system-ui,sans-serif; color-scheme: dark }
+main { width: min(100%, 680px); margin: auto; padding: clamp(12px,3vw,24px) }
+header, nav { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+h1 { font-size: clamp(20px,4vw,27px); letter-spacing: -.035em; margin: .4em 0 }
+h2, small { margin: 0; color: #b9c4c7; font-size: 11px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase }
+textarea, code { font: 16px/1.5 ui-monospace,monospace; color: #ecf7f5; overflow-wrap: anywhere; tab-size: 4 }
+textarea { display: block; background: #090e10; width: 100%; height: 5em; padding: 10px; margin: 6px 0 12px;
+  border-radius: 8px; border: 1px solid #536268; caret-color: #8bf3cf; resize: vertical }
+:focus-visible { outline: 2px solid #71e8c9; outline-offset: 2px }
+button { font: inherit; cursor: pointer; color: #dbebe7; padding: 6px; background: transparent; border: 0; touch-action: manipulation }
+nav button, header button { color: #9edbcd; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+#tokens { display:flex; flex-wrap:wrap; align-items: start; gap: 5px; min-height: 56px; max-height: 120px; overflow: auto; margin: 6px 0 12px }
+#tokens div { max-width: 100%; padding: 5px 9px; border-left: 2px solid #6adbc3; background: #202c2d }
+#tokens small { display:block; font-size: 10px; letter-spacing:.08em }
+#tokens code { white-space:pre-wrap; font-size:14px }
+#tokens .text { border-color:#ffd28a }
+#tokens .error { border-color:#ff8466; background:#462723 }
+#tokens .spacing { border-color:#8c9da7; background:#202529 }
+section { padding: 10px 0 0; border-top: 1px solid #384348 }
+#keys { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:clamp(4px,1vw,8px); margin-top:12px }
+#keys button { font-size: clamp(11px, 2.9vw, 16px); font-weight: 620; line-height:1.24; letter-spacing:-.02em;
+  border-radius: 7px; color:#152326; background:#dee4e0; box-shadow:inset 0 -4px #0003, inset 0 1px #fff8;
+  padding: 4px 1px 7px; min-height: 50px; user-select:none; overflow-wrap:anywhere }
+#keys button:nth-child(6) { grid-column: 1 }
+#keys button:nth-child(8) { aspect-ratio:1; width:100% }
+#keys button:nth-child(5) { background:#46535a; color:#fff }
+#keys [data-action=begin_text], #keys [data-action=end_text] { background:#ffd291 }
+#keys [data-action=space_within_name] { grid-column:span 3; font-size:clamp(15px,4vw,23px); background:#73e2c4 }
+#keys [data-action=next_token] { grid-column:span 2; font-size:clamp(14px,3.6vw,20px); background:#b0c8ed }
+#keys button:active { transform:translateY(2px); box-shadow: inset 0 2px 4px #0004 }
+#keys span { display:block; margin-top:4px; font:14px ui-monospace,monospace }
+p { font-size: 14px; color:#c4cecf; margin: 12px 0 }
+strong { color: #fff }
+</style>
+<main>
+  <small>Programmer’s Keyboard &nbsp; / &nbsp; Concept separation</small>
+  <header><h1>Space within a name</h1><button id="clear">Clear</button></header>
+  <textarea id="source" aria-label="Editable source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">buffer_capacity_in_bytes␟␂She said "hello"␃</textarea>
+  <h2>What the parser reads</h2>
+  <div id="tokens" aria-live="polite"></div>
+  <section aria-label="Concept separation keypad">
+    <nav><h2>Keypad</h2><button id="example">Restore example</button></nav>
+    <div id="keys">
+      <button data-action="quad_space">Quad<br>space</button>
+      <button data-action="four_spaces">Four<br>spaces</button>
+      <button data-action="indent">Indent</button>
+      <button data-action="underscore">Literal<span>_</span></button>
+      <button data-action="erase" aria-label="Backspace">⌫</button>
+      <button data-action="begin_text">Begin<br>text<span>␂</span></button>
+      <button data-action="double_space">Double<br>space</button>
+      <button data-action="single_space">Single<br>space</button>
+      <button data-action="double_space">Double<br>space</button>
+      <button data-action="end_text">End<br>text<span>␃</span></button>
+      <button data-action="space_within_name">Space within name<span>_</span></button>
+      <button data-action="next_token">Next token<span>␟</span></button>
+    </div>
+  </section>
+  <p>Clear the example and type <strong>buffer</strong>. Tap <strong>Space within name</strong>, type <strong>capacity</strong>, then try <strong>Next token</strong> and type another word.</p>
+  <p>Between <strong>Begin text</strong> and <strong>End text</strong>, quotes, tabs and line breaks are data. Double a closing mark to include it literally. The three visible marks belong to this sample grammar.</p>
+</main>
+<script id="grammar">
+const spelling = {
+  space_within_name: "_", underscore: "_", single_space: " ", double_space: "  ",
+  four_spaces: "    ", indent: "\t", quad_space: "\u2001",
+  next_token: "␟", begin_text: "␂", end_text: "␃"
+};
+const host_keys = { F22: "next_token", F23: "begin_text", F24: "end_text" };
+
+function read_text(source, start) {
+  let value = "";
+  let position = start + 1;
+  while (position < source.length) {
+    const character = source[position++];
+    if (character === spelling.end_text) {
+      if (source[position] !== spelling.end_text) return {kind: "text", value, position};
+      position++;
+    }
+    value += character;
+  }
+  return {kind: "error", value: "Missing End text", position};
+}
+
+function read_tokens(source) {
+  const tokens = [];
+  const word = /[\p{L}_][\p{L}\p{M}\p{N}_]*/uy;
+  const spaces = / +/y;
+  for (let position = 0; position < source.length;) {
+    const character = source[position];
+    if (character === spelling.begin_text) {
+      const text = read_text(source, position);
+      tokens.push({kind: text.kind, value: text.value});
+      position = text.position;
+      continue;
+    }
+    word.lastIndex = spaces.lastIndex = position;
+    if (word.test(source)) {
+      tokens.push({kind:"name", value:source.slice(position, word.lastIndex)});
+      position = word.lastIndex;
+    } else if (spaces.test(source)) {
+      tokens.push({kind:"spacing", value:source.slice(position, spaces.lastIndex)});
+      position = spaces.lastIndex;
+    } else {
+      const symbol = String.fromCodePoint(source.codePointAt(position));
+      if (symbol === spelling.end_text) tokens.push({kind:"error", value:"Unexpected End text"});
+      else if (symbol === spelling.next_token) tokens.push({kind:"boundary", value:symbol});
+      else if (/\s/u.test(symbol)) tokens.push({kind:"spacing", value:symbol});
+      else tokens.push({kind:"symbol", value:symbol});
+      position += symbol.length;
+    }
+  }
+  return tokens;
+}
+</script>
+<script>
+const editor = document.getElementById("source");
+const output = document.getElementById("tokens");
+function describe_spacing(value) {
+  if (value.startsWith(" ")) return "·".repeat(value.length);
+  const names = {"\t":"Tab", "\n":"Newline", "\u2001":"EM QUAD", "\v":"Vertical tab", "\r":"Carriage return"};
+  return names[value] ?? "U+" + value.codePointAt(0).toString(16).toUpperCase();
+}
+function show_tokens() {
+  output.replaceChildren();
+  for (const {kind, value} of read_tokens(editor.value)) {
+    const field = document.createElement("div");
+    const label = document.createElement("small");
+    const content = document.createElement("code");
+    field.className = kind;
+    label.textContent = kind;
+    content.textContent = kind === "spacing" ? describe_spacing(value) : value;
+    field.append(label, content);
+    output.append(field);
+  }
+}
+
+function use_key(action) {
+  let start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  if (action === "erase" && start === end && start > 0) {
+    start -= Array.from(editor.value.slice(0, start)).at(-1).length;
+  }
+  editor.setRangeText(action === "erase" ? "" : spelling[action], start, end, "end");
+  editor.focus({preventScroll:true});
+  show_tokens();
+}
+
+document.getElementById("keys").addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (button) use_key(button.dataset.action);
+});
+editor.addEventListener("keydown", event => {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (Object.hasOwn(host_keys, event.key)) {
+    event.preventDefault();
+    if (!event.repeat) use_key(host_keys[event.key]);
+  }
+});
+editor.addEventListener("input", show_tokens);
+function replace_source(value) {
+  editor.value = value;
+  editor.focus({preventScroll:true});
+  editor.setSelectionRange(value.length, value.length);
+  show_tokens();
+}
+document.getElementById("clear").onclick = () => replace_source("");
+document.getElementById("example").onclick = () => replace_source(editor.defaultValue);
+show_tokens();
+</script>
+</html>

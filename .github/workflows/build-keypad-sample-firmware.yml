@@ -3,6 +3,9 @@ name: Build remaining RP2040 keypad samples
 on:
   push:
     paths:
+      - "concept separation _.txt"
+      - "host/name-space.*"
+      - "pictures of the keypads/concept separation _.svg"
       - "firmware/keypad-samples-rp2040/**"
       - "regular expressions start end all any.txt"
       - "render-keypads/src/Renderer.idr"
@@ -10,6 +13,9 @@ on:
       - ".github/workflows/build-keypad-sample-firmware.yml"
   pull_request:
     paths:
+      - "concept separation _.txt"
+      - "host/name-space.*"
+      - "pictures of the keypads/concept separation _.svg"
       - "firmware/keypad-samples-rp2040/**"
       - "regular expressions start end all any.txt"
       - "render-keypads/src/Renderer.idr"
@@ -31,6 +37,9 @@ jobs:
 
       - name: Verify Regex layout agreement
         run: python3 firmware/keypad-samples-rp2040/verify_regex_layout.py
+
+      - name: Check name entry, literal text and Concept Separation layout
+        run: node --test host/name-space.test.mjs
 
       - name: Check out Raspberry Pi Pico SDK 2.2.0
         uses: actions/checkout@v4

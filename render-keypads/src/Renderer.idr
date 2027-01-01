@@ -1,14 +1,17 @@
 module Renderer
 
 import Data.List
+import Data.Nat
 import Data.String
 import System
 import System.File
 
 %default total
 
-Key : Type
-Key = List String
+record Key where
+  constructor Keycap
+  units : Nat
+  legend : List String
 
 Rows : Type
 Rows = List (List Key)
@@ -19,13 +22,13 @@ record Board where
   keyRows : Rows
 
 one : String -> Key
-one a = [a]
+one a = Keycap 1 [a]
 
 two : String -> String -> Key
-two a b = [a, b]
+two a b = Keycap 1 [a, b]
 
 three : String -> String -> String -> Key
-three a b c = [a, b, c]
+three a b c = Keycap 1 [a, b, c]
 
 movement : Board
 movement = MkBoard "cursor and page movement"
@@ -76,8 +79,11 @@ regex = MkBoard "regular expressions start end all any"
 
 separation : Board
 separation = MkBoard "concept separation _"
-  [ [ two "QUAD" "SPACE", two "FOUR" "SPACES", two "DOUBLE" "SPACE", two "SINGLE" "SPACE" ]
-  , [ one "INDENT", one "UNDERSCORE" ]
+  [ [ two "QUAD" "SPACE", two "FOUR" "SPACES", one "INDENT", one "UNDERSCORE" ]
+  , [ two "BEGIN" "TEXT", two "DOUBLE" "SPACE", two "SINGLE" "SPACE"
+    , two "DOUBLE" "SPACE", two "END" "TEXT" ]
+  , [ Keycap 3 ["SPACE WITHIN NAME", "buffer_capacity_in_bytes"]
+    , Keycap 2 ["NEXT TOKEN", "end this name"] ]
   ]
 
 incantations : Board
@@ -115,9 +121,6 @@ cellWidth = keyWidth + gap
 cellHeight : Nat
 cellHeight = keyHeight + gap
 
-halfKeyWidth : Nat
-halfKeyWidth = 95
-
 listLength : List a -> Nat
 listLength [] = 0
 listLength (_ :: rest) = S (listLength rest)
@@ -127,7 +130,7 @@ maximumNat left right = if left > right then left else right
 
 maximumColumns : Rows -> Nat
 maximumColumns [] = 0
-maximumColumns (row :: rest) = maximumNat (listLength row) (maximumColumns rest)
+maximumColumns (row :: rest) = maximumNat (sum (map units row)) (maximumColumns rest)
 
 spanSize : Nat -> Nat -> Nat -> Nat
 spanSize 0 _ _ = 0
@@ -178,16 +181,17 @@ renderKey : Nat -> Nat -> Key -> String
 renderKey rowNumber column key =
   let x = margin + column * cellWidth
       y = titleHeight + margin + rowNumber * cellHeight
-      centreX = x + halfKeyWidth in
+      width = spanSize (units key) keyWidth gap
+      centreX = x + divNatNZ width 2 ItIsSucc in
     "<rect x=\"" ++ show x ++ "\" y=\"" ++ show y ++
-    "\" width=\"" ++ show keyWidth ++ "\" height=\"" ++ show keyHeight ++
+    "\" width=\"" ++ show width ++ "\" height=\"" ++ show keyHeight ++
     "\" rx=\"9\" fill=\"white\" stroke=\"#111\" stroke-width=\"2\"/>\n" ++
-    renderLines centreX (y + 26) key
+    renderLines centreX (y + 26) (legend key)
 
 renderKeys : Nat -> Nat -> List Key -> String
 renderKeys _ _ [] = ""
 renderKeys rowNumber column (key :: rest) =
-  renderKey rowNumber column key ++ renderKeys rowNumber (S column) rest
+  renderKey rowNumber column key ++ renderKeys rowNumber (column + units key) rest
 
 renderRows : Nat -> Rows -> String
 renderRows _ [] = ""
